@@ -76,18 +76,18 @@ Joy-Con 2 and the Pro Controller 2 do not appear in macOS's Bluetooth settings: 
 
 ### Mouse and trackpad
 
-Choose **Controls → Keyboard Layout → Keyboard + Mouse** to use the mouse or trackpad as the right stick whenever the game window is active. Move the mouse or slide one finger on the trackpad to turn the camera. **Escape** releases the pointer so you can use the menus. Click the game picture to resume. Switching windows also releases the pointer.
+With no saved controls, the game starts in **Keyboard + Mouse** at **100%** camera sensitivity. Move the mouse or slide one finger on the trackpad to turn the camera. **Escape** releases the pointer so you can use the menus. Click the game picture to resume. Switching windows also releases the pointer.
 
-With the default **Follow Mouse Look** layout, **Command–Shift–M** turns mouse look on. Press **Escape** to return to Classic controls and use left click as a touchscreen tap.
+If you choose **Controls → Keyboard Layout → Follow Mouse Look**, **Command–Shift–M** turns mouse look on. Press **Escape** to return to Classic controls and use left click as a touchscreen tap.
 
 | Input | Default Switch control | Breath of the Wild |
 |---|---|---|
 | Pointer movement, including while holding a click | Right stick | Look around or aim |
 | Left click | Y | Attack |
-| Middle click or Option–click | RS (right stick press) | Open the scope |
+| Middle click | ZL | Raise shield or lock on |
 | Right click, secondary trackpad click or Control–click | ZR | Hold to aim the bow, release to shoot |
 
-Use **Controls → Controller Mapping…** to bind a click to a controller input. The **Left Click**, **Middle Click** and **Right Click** menus also offer shortcuts to the Switch buttons. For example, choose **Right Click → ZL** to guard or lock on. **Controls → Camera Sensitivity** offers 50%, 100% and 200%.
+**Option–click** also acts as middle click. In the default keyboard layout, holding **Option** also presses D-pad down. Use **Controls → Controller Mapping…** to change either binding. The **Left Click**, **Middle Click** and **Right Click** menus also offer shortcuts to the Switch buttons. **Controls → Camera Sensitivity** offers 50%, 100% and 200%.
 
 With mouse look off, the pointer hides when you press a game key or controller button, or move a stick, while it is over the game picture. Moving the mouse shows it again, as does switching to another window or app.
 
@@ -106,19 +106,19 @@ BOTW starts with these bindings in **Keyboard + Mouse**.
 | Key in Keyboard + Mouse | Switch input | BOTW with its default jump button |
 |---|---|---|
 | W, A, S, D | Left stick | Move |
-| Hold Shift while moving | B and left stick | Sprint |
+| Shift | B | Cancel, or hold while moving to sprint |
 | Hold Z while moving | Half-tilted left stick | Walk slowly |
 | Space | X | Jump, climb or open the paraglider when available |
-| E or Return | A | Interact, pick up or confirm |
-| X | B | Cancel, put away or drop from a climb |
-| C | Left stick press | Crouch or stand |
-| Hold Q | ZL | Raise shield or lock on |
-| F / R | L / R | Use the selected rune / ready a weapon to throw |
-| 1 / 2 / 3 | D-pad right / left / up | Select weapon or bow / shield or arrow / rune |
-| 4 | D-pad down | Whistle |
-| Tab / M | Plus / Minus | Inventory / map |
+| E, Return or J | A | Interact, pick up or confirm |
+| F | Left stick press | Crouch or stand |
+| C or G | Right stick press | Open the scope |
+| Q / R | L / R | Use the selected rune / ready a weapon to throw |
+| 1 / 2 / 3 | D-pad left / up / right | Select shield or arrow / rune / weapon or bow |
+| X, Option or Down arrow | D-pad down | Whistle |
+| Tab | Plus | Inventory |
+| V or T | Minus | Map |
 
-Hold **1**, **2** or **3** and move the mouse horizontally to choose an item, then release the key. The arrow keys also send the D-pad. **Shift + arrows** can move the right stick in either layout. **J/K/U/I** still send **A/B/X/Y**. In Keyboard + Mouse, **B** also draws the bow, **G** opens the scope and **T** shakes the controller. [Mouse and trackpad bindings](#mouse-and-trackpad)
+Hold **1**, **2** or **3** and move the mouse horizontally to choose an item, then release the key. The **Left** and **Up** arrows also send their D-pad directions. **4**, **K**, **M** and the plain **Right** arrow are unassigned. **Shift + arrows** can move the right stick in either layout. **U** jumps, **I** attacks and **B** draws the bow. [Mouse and trackpad bindings](#mouse-and-trackpad)
 
 ## Shaders on first sight
 

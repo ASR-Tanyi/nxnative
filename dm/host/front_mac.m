@@ -1,7 +1,7 @@
 // Mac front end: with DM_WINDOW=1 open a window (CAMetalLayer, for the graphics backend to present frames) + keyboard and controllers → dm_input; the guest runs on a large-stack thread instead and the main thread belongs to AppKit.
 // Without DM_WINDOW: run the guest on the current thread with the default application task role (front_role.h).
 // The window is fullscreen-capable (the green button and ⌃⌘F); DM_FULLSCREEN=1 starts it that way. ⌘Q quits, and so does a controller's Home button held for 2 s and
-// confirmed with A (home_quit.h). A left click touches the screen. Controls > Mouse Look switches the pointer to the right stick and the clicks to Switch buttons.
+// confirmed with A (home_quit.h). In Keyboard + Mouse, the pointer drives the right stick and clicks press Switch buttons. With mouse look off in Classic, a left click touches the screen.
 // Cheats (hle_cheats.c): the Cheats menu's rows toggle, reload (⌘R) and open the cheats folder; its first item "Show Cheats
 // Window" (⌘⇧C, or DM_CHEATS_WINDOW=1 at launch) opens a Cheats panel beside the game: sections, search, the master switch,
 // safe mode, values, details and the import of cheat files (see the code below).
@@ -964,11 +964,12 @@ void front_picture_shape(int w, int h) { if (w > 0 && h > 0) g_picture_aspect = 
     if (err == ENOENT) {
         // Import the Controls menu settings used by earlier builds of this title.
         NSUserDefaults *old = [[NSUserDefaults alloc] initWithSuiteName:[@"org.nxnative.mouse." stringByAppendingString:@(DM_GAME_ID)]];
+        BOOL hasLayout = [old objectForKey:@"keyboardLayout"] != nil;
         NSInteger mode = [old integerForKey:@"keyboardLayout"], sensitivity = [old integerForKey:@"sensitivity"];
-        if (mode >= MAC_KEYS_AUTO && mode <= MAC_KEYS_CLASSIC) g_controls.preset = (mac_key_preset)mode;
+        if (hasLayout && mode >= MAC_KEYS_AUTO && mode <= MAC_KEYS_CLASSIC) g_controls.preset = (mac_key_preset)mode;
         if (sensitivity == 50 || sensitivity == 100 || sensitivity == 200) g_controls.sensitivity = (unsigned)sensitivity;
         NSArray *keys = @[@"left", @"right", @"middle"];
-        BOOL imported = [old objectForKey:@"keyboardLayout"] || [old objectForKey:@"sensitivity"];
+        BOOL imported = hasLayout || [old objectForKey:@"sensitivity"];
         for (int i = 0; i < MOUSE_BUTTONS; i++) {
             id n = [old objectForKey:keys[i]];
             if (![n isKindOfClass:NSNumber.class]) continue;

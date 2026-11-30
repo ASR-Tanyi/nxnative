@@ -206,12 +206,9 @@ static NSString *input_name(int slot, NSData *layout) {
     [_slots addItemWithTitle:input_name(-1, _layoutData)]; _slots.lastItem.tag = -1;
     if (preferred < 0 && _mouse) {
         // Start with the usual gameplay input when the default also has a keyboard alias.
-        switch (_action) {
-        case DM_BTN_X: preferred = 49; break;   // Space
-        case DM_BTN_Y: preferred = MAC_CLICK + MOUSE_LEFT; break;
-        case DM_BTN_ZR: preferred = MAC_CLICK + MOUSE_RIGHT; break;
-        case DM_BTN_RS: preferred = MAC_CLICK + MOUSE_MIDDLE; break;
-        }
+        if (_action == DM_BTN_X) preferred = 49;   // Space
+        for (int slot = MAC_CLICK; slot < MAC_INPUT_COUNT; slot++)
+            if (mac_default_binding(true, slot) == _action) { preferred = slot; break; }
     }
     if (preferred >= 0 && [_slots.menu itemWithTag:preferred]) [_slots selectItemWithTag:preferred]; else [_slots selectItemAtIndex:0];
     _oldSlot = (int)_slots.selectedItem.tag; _remove.enabled = _oldSlot >= 0;

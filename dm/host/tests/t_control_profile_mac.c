@@ -10,17 +10,20 @@
 static void mapping(mac_controls *p) {
     const int w = 13, e = 14, f = 3, j = 38, up = 126;
     mac_controls_init(p);
-    assert(mac_binding(p, true, e) == DM_BTN_A && mac_binding(p, true, f) == DM_BTN_L);
+    assert(p->preset == MAC_KEYS_MOUSE && p->sensitivity == 100);
+    assert(p->clicks[0] == DM_BTN_Y && p->clicks[1] == DM_BTN_ZR && p->clicks[2] == DM_BTN_ZL);
+    assert(mac_binding(p, true, e) == DM_BTN_A && mac_binding(p, true, f) == DM_BTN_LS);
     mac_rebind(p, true, DM_BTN_A, e, f);
     assert(!mac_binding(p, true, e) && mac_binding(p, true, f) == DM_BTN_A);
     assert(mac_binding(p, true, j) == DM_BTN_A && mac_binding(p, false, e) == DM_BTN_R);
     mac_rebind(p, true, KEY_LOOK_UP, up + MAC_SHIFTED, w + MAC_SHIFTED);
     assert(mac_key_binding(p, w, true, false) == KEY_MOVE_UP && mac_key_binding(p, w, true, true) == KEY_LOOK_UP);
     assert(mac_key_binding(p, up, true, true) == DM_BTN_UP && mac_key_binding(p, up, false, true) == KEY_LOOK_UP);
-    mac_rebind(p, true, KEY_SPRINT, MAC_SHIFT, MAC_CONTROL);
+    mac_rebind(p, true, KEY_SPRINT, -1, MAC_CONTROL);
     mac_keyboard k = {.profile = p, .mouse_layout = true};
-    mac_keys_event(&k, w, true, false);
     mac_keys_modifiers(&k, 62, true, false);
+    assert(!mac_keys_read(&k, 0).buttons);
+    mac_keys_event(&k, w, true, false);
     assert(mac_keys_read(&k, 0).buttons == DM_BTN_B);
     mac_keys_modifiers(&k, MAC_CONTROL, false, false);
     assert(!mac_keys_read(&k, 0).buttons);
@@ -33,7 +36,7 @@ static void mapping(mac_controls *p) {
     mac_rebind(p, true, DM_BTN_A, j, -1);
     mac_keys_clear(&k);
     assert(!mac_keys_read(&k, 0).buttons && !mac_keys_read(&k, 0).ly && k.profile == p);
-    p->preset = MAC_KEYS_MOUSE; p->sensitivity = 200;
+    p->preset = MAC_KEYS_AUTO; p->sensitivity = 200;
 }
 static void equal(const mac_controls *a, const mac_controls *b) {
     assert(a->preset == b->preset && a->sensitivity == b->sensitivity);
@@ -53,9 +56,9 @@ int main(void) {
     assert(!mac_controls_load(path, &loaded)); equal(&edited, &loaded);
     assert(!mac_controls_load(other_path, &other)); equal(&other, &defaults);
     mac_reset_action(&loaded, true, DM_BTN_A);
-    assert(mac_binding(&loaded, true, 14) == DM_BTN_A && mac_binding(&loaded, true, 3) == DM_BTN_L);
+    assert(mac_binding(&loaded, true, 14) == DM_BTN_A && mac_binding(&loaded, true, 3) == DM_BTN_LS);
     assert(mac_binding(&loaded, true, MAC_CONTROL) == KEY_SPRINT);
-    mac_reset_bindings(&loaded); defaults.preset = MAC_KEYS_MOUSE; defaults.sensitivity = 200;
+    mac_reset_bindings(&loaded); defaults.preset = MAC_KEYS_AUTO; defaults.sensitivity = 200;
     equal(&loaded, &defaults); assert(!mac_controls_save(path, &loaded));
     mac_controls broken = loaded; broken.clicks[1] = UINT64_MAX;
     assert(mac_controls_save(path, &broken) != 0);

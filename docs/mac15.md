@@ -69,8 +69,9 @@ shader compilation and `logs/mac_host_build.log` records the host build. The
 run directory and saves also live under `mac15/`. For Ocarina of Time the
 default run log is `0400486024DEC000_build/mac15/run/host.log` under the game folder.
 
-Press **⌘,** to open **Controls → Controller Mapping…** and choose **Keyboard + Mouse**.
-Click a controller button or stick direction, then press the key you want for it.
+With no saved controls, the game starts in **Keyboard + Mouse** at **100%** camera sensitivity. Press **⌘,**
+to open **Controls → Controller Mapping…**, click a controller button or stick direction,
+then press the key you want for it.
 Mouse or trackpad motion always drives the right stick in this mode. **Escape** releases
 the pointer for the menus. Click the game picture to resume.
 

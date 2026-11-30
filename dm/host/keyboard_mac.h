@@ -11,37 +11,39 @@ enum {
     KEY_WALK = 1u << 24, KEY_SPRINT = 1u << 25,
     MAC_KEY_COUNT = 128, MAC_SHIFTED = MAC_KEY_COUNT, MAC_CLICK = 2 * MAC_KEY_COUNT, MAC_INPUT_COUNT = MAC_CLICK + 3
 };
+enum { MAC_SHIFT = 56, MAC_OPTION = 58, MAC_CONTROL = 59, MAC_ESCAPE = 53 };
 
 // Columns are Classic, Keyboard + Mouse, and the Shift binding shared by both layouts (arrow keys).
 static const struct { uint64_t classic, mouse, shifted; } mac_keymap[MAC_KEY_COUNT] = {
     [0x00] = {KEY_MOVE_LEFT, KEY_MOVE_LEFT, 0},   // A
     [0x01] = {KEY_MOVE_DOWN, KEY_MOVE_DOWN, 0},   // S
     [0x02] = {KEY_MOVE_RIGHT, KEY_MOVE_RIGHT, 0}, // D
-    [0x03] = {DM_BTN_LS, DM_BTN_L, 0},            // F
+    [0x03] = {DM_BTN_LS, DM_BTN_LS, 0},           // F
     [0x05] = {DM_BTN_RS, DM_BTN_RS, 0},           // G
     [0x06] = {DM_BTN_ZL, KEY_WALK, 0},            // Z
-    [0x07] = {0, DM_BTN_B, 0},                    // X
-    [0x08] = {DM_BTN_ZR, DM_BTN_LS, 0},           // C
+    [0x07] = {0, DM_BTN_DOWN, 0},                 // X
+    [0x08] = {DM_BTN_ZR, DM_BTN_RS, 0},           // C
+    [0x09] = {0, DM_BTN_MINUS, 0},                // V
     [0x0b] = {0, DM_BTN_ZR, 0},                   // B
-    [0x0c] = {DM_BTN_L, DM_BTN_ZL, 0},            // Q
+    [0x0c] = {DM_BTN_L, DM_BTN_L, 0},             // Q
     [0x0d] = {KEY_MOVE_UP, KEY_MOVE_UP, 0},       // W
     [0x0e] = {DM_BTN_R, DM_BTN_A, 0},             // E
     [0x0f] = {0, DM_BTN_R, 0},                    // R
-    [0x11] = {0, DM_BTN_SHAKE, 0},                // T
-    [0x12] = {0, DM_BTN_RIGHT, 0},                // 1
-    [0x13] = {0, DM_BTN_LEFT, 0},                 // 2
-    [0x14] = {0, DM_BTN_UP, 0},                   // 3
-    [0x15] = {0, DM_BTN_DOWN, 0},                 // 4
+    [0x11] = {0, DM_BTN_MINUS, 0},                // T
+    [0x12] = {0, DM_BTN_LEFT, 0},                 // 1
+    [0x13] = {0, DM_BTN_UP, 0},                   // 2
+    [0x14] = {0, DM_BTN_RIGHT, 0},                // 3
     [0x20] = {DM_BTN_X, DM_BTN_X, 0},             // U
     [0x22] = {DM_BTN_Y, DM_BTN_Y, 0},             // I
     [0x24] = {DM_BTN_PLUS, DM_BTN_A, 0},          // Return
     [0x26] = {DM_BTN_A, DM_BTN_A, 0},             // J
-    [0x28] = {DM_BTN_B, DM_BTN_B, 0},             // K
-    [0x2e] = {0, DM_BTN_MINUS, 0},                // M
+    [0x28] = {DM_BTN_B, 0, 0},                    // K
     [0x30] = {DM_BTN_MINUS, DM_BTN_PLUS, 0},      // Tab
     [0x31] = {DM_BTN_SHAKE, DM_BTN_X, 0},         // Space
+    [MAC_SHIFT] = {0, DM_BTN_B, 0},
+    [MAC_OPTION] = {0, DM_BTN_DOWN, 0},
     [0x7b] = {DM_BTN_LEFT, DM_BTN_LEFT, KEY_LOOK_LEFT},
-    [0x7c] = {DM_BTN_RIGHT, DM_BTN_RIGHT, KEY_LOOK_RIGHT},
+    [0x7c] = {DM_BTN_RIGHT, 0, KEY_LOOK_RIGHT},
     [0x7d] = {DM_BTN_DOWN, DM_BTN_DOWN, KEY_LOOK_DOWN},
     [0x7e] = {DM_BTN_UP, DM_BTN_UP, KEY_LOOK_UP},
 };
@@ -53,7 +55,6 @@ typedef struct {
     unsigned sensitivity;
 } mac_controls;
 
-enum { MAC_SHIFT = 56, MAC_OPTION = 58, MAC_CONTROL = 59, MAC_ESCAPE = 53 };
 static inline unsigned mac_key_code(unsigned code) {
     switch (code) {
     case 60: return MAC_SHIFT;
@@ -73,11 +74,10 @@ static inline bool mac_bindable(int slot) {
            code != 57 && code != 63 && (slot < MAC_SHIFTED || !mac_modifier(code));
 }
 static inline uint64_t mac_default_binding(bool mouse, int slot) {
-    static const uint64_t clicks[] = {DM_BTN_Y, DM_BTN_ZR, DM_BTN_RS};
+    static const uint64_t clicks[] = {DM_BTN_Y, DM_BTN_ZR, DM_BTN_ZL};
     if (!mac_bindable(slot)) return 0;
     if (slot >= MAC_CLICK) return clicks[slot - MAC_CLICK];
     if (slot >= MAC_SHIFTED) return mac_keymap[slot - MAC_SHIFTED].shifted;
-    if (mouse && slot == MAC_SHIFT) return KEY_SPRINT;
     return mouse ? mac_keymap[slot].mouse : mac_keymap[slot].classic;
 }
 static inline uint64_t mac_binding(const mac_controls *p, bool mouse, int slot) {
@@ -96,7 +96,7 @@ static inline void mac_reset_bindings(mac_controls *p) {
             mac_set_binding(p, mouse, slot, mac_default_binding(mouse, slot));
 }
 static inline void mac_controls_init(mac_controls *p) {
-    *p = (mac_controls){.preset = MAC_KEYS_AUTO, .sensitivity = 100};
+    *p = (mac_controls){.preset = MAC_KEYS_MOUSE, .sensitivity = 100};
     mac_reset_bindings(p);
 }
 static inline void mac_reset_action(mac_controls *p, bool mouse, uint64_t action) {

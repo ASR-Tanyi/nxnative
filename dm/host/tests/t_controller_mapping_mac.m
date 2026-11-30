@@ -40,8 +40,12 @@ int main(void) {
         NSPopUpButton *mode = (id)button(root, @"Play mode"), *slots = (id)button(root, @"Assigned inputs");
         assert(a && up && right && reset && remove && pad && mode && slots);
         [a performClick:nil];
+        assert(mode.indexOfSelectedItem == MAC_KEYS_MOUSE);
+        [mode selectItemAtIndex:MAC_KEYS_CLASSIC]; [mode sendAction:mode.action to:mode.target];
+        assert(profile.preset == MAC_KEYS_CLASSIC);
         [mode selectItemAtIndex:MAC_KEYS_MOUSE]; [mode sendAction:mode.action to:mode.target];
         assert(profile.preset == MAC_KEYS_MOUSE);
+        [button(root, @"Left trigger (ZL)") performClick:nil]; assert(slots.selectedItem.tag == MAC_CLICK + 2);
         [a performClick:nil]; choose(slots, 14);   // replace E with F, leaving Return and J
         NSEvent *f = key(w, NSEventTypeKeyDown, 3, 0);
         assert([editor captureEvent:f] && ![editor captureEvent:f]);
@@ -54,7 +58,7 @@ int main(void) {
         assert(profile.clicks[1] == DM_BTN_A && mac_binding(&profile, true, 3) == DM_BTN_A);
         assert(slots.selectedItem.tag == MAC_CLICK + 1);
         [remove performClick:nil]; assert(!profile.clicks[1]);
-        [reset performClick:nil]; assert(mac_binding(&profile, true, 14) == DM_BTN_A && mac_binding(&profile, true, 3) == DM_BTN_L);
+        [reset performClick:nil]; assert(mac_binding(&profile, true, 14) == DM_BTN_A && mac_binding(&profile, true, 3) == DM_BTN_LS);
         [right performClick:nil]; choose(slots, -1);
         assert([editor captureEvent:key(w, NSEventTypeKeyDown, 3, NSEventModifierFlagShift)]);
         assert(mac_binding(&profile, true, MAC_SHIFTED + 3) == KEY_LOOK_RIGHT);
@@ -63,9 +67,9 @@ int main(void) {
         assert([editor captureEvent:key(w, NSEventTypeFlagsChanged, MAC_CONTROL, 0)]);
         assert(mac_binding(&profile, true, MAC_CONTROL) == KEY_MOVE_UP);
         [up performClick:nil]; assert([editor captureEvent:key(w, NSEventTypeKeyDown, MAC_ESCAPE, 0)]);
-        assert(![editor captureEvent:f] && mac_binding(&profile, true, 3) == DM_BTN_L);
+        assert(![editor captureEvent:f] && mac_binding(&profile, true, 3) == DM_BTN_LS);
         reject = YES; [up performClick:nil]; assert([editor captureEvent:f]);
-        assert(mac_binding(&profile, true, 3) == DM_BTN_L && mac_binding(&profile, true, 13) == KEY_MOVE_UP);
+        assert(mac_binding(&profile, true, 3) == DM_BTN_LS && mac_binding(&profile, true, 13) == KEY_MOVE_UP);
     }
     puts("PASS: controller diagram, mode, key and click capture, aliases, reset, cancellation and save errors");
     return 0;
