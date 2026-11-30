@@ -1,4 +1,4 @@
-"""Regression tests for MGFX v10 and raw-DEFLATE .zxnb shader readers using synthetic inputs."""
+"""Regression tests for shader readers using synthetic inputs."""
 import contextlib
 import io
 from pathlib import Path
@@ -136,6 +136,110 @@ class MgfxV10Readers(unittest.TestCase):
             path.write_bytes(b'NOT_DEFLATE_DATA' * 16)
             _, shaders, pairs, extra = ss.scan_file((str(path), 'Content/Plain.zxnb'))
         self.assertEqual((shaders, pairs, extra, log.getvalue()), ({}, set(), {}, ''))
+
+    def test_zxnb_effect_reader_past_512_bytes(self):
+        # Multiple long type readers push .EffectReader well past the old 0x200-byte peek window.
+        effect = mgfx_v10_effect()
+        filler_readers = [
+            f'Example.Game.Content.CustomReader{i}, Example.Game.Content, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'.encode()
+            for i in range(6)
+        ]
+        effect_reader = b'Microsoft.Xna.Framework.Content.EffectReader, MonoGame.Framework'
+        readers = filler_readers + [effect_reader]
+        table = bytearray([len(readers)])
+        for name in readers:
+            table += net_str(name) + bytes(4)
+        self.assertGreater(10 + len(table) - len(effect_reader) - 4, 512)
+        body = bytes(table) + b'\x00' + bytes([len(readers)]) + struct.pack('<I', len(effect)) + effect
+        xnb = b'XNBS\x05\x01' + struct.pack('<I', 10 + len(body)) + body
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as log:
+            plain = Path(tmp) / 'Effect.xnb'
+            packed = Path(tmp) / 'Effect.zxnb'
+            plain.write_bytes(xnb)
+            packed.write_bytes(raw_deflate(xnb))
+            _, plain_shaders, _, plain_extra = ss.scan_file((str(plain), 'Content/Shaders/Effect.xnb'))
+            _, zxnb_shaders, _, zxnb_extra = ss.scan_file((str(packed), 'Content/Shaders/Effect.zxnb'))
+        self.assertEqual({row[1] for row in plain_shaders.values()}, {'vs', 'ps'})
+        self.assertEqual({k: v[1:] for k, v in zxnb_shaders.items()}, {k: v[1:] for k, v in plain_shaders.items()})
+        self.assertEqual((plain_extra, zxnb_extra, log.getvalue()), ({}, {}, ''))
+
+    def test_zxnb_many_non_effect_readers_past_512_bytes_skipped(self):
+        filler_readers = [
+            f'Example.Game.Content.TextureReader{i}, Example.Game.Content, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'.encode()
+            for i in range(8)
+        ]
+        table = bytearray([len(filler_readers)])
+        for name in filler_readers:
+            table += net_str(name) + bytes(4)
+        body = bytes(table) + b'\x00' + bytes(0x10000)
+        xnb = b'XNBS\x05\x01' + struct.pack('<I', 10 + len(body)) + body
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as log:
+            packed = Path(tmp) / 'Sprite.zxnb'
+            packed.write_bytes(raw_deflate(xnb))
+            _, shaders, pairs, extra = ss.scan_file((str(packed), 'Content/Sprite.zxnb'))
+        self.assertEqual((shaders, pairs, extra, log.getvalue()), ({}, set(), {}, ''))
+
+    def test_zxnb_effect_reader_past_512_bytes_without_mgfx_reports_red(self):
+        filler_readers = [
+            f'Example.Game.Content.CustomReader{i}, Example.Game.Content, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'.encode()
+            for i in range(6)
+        ]
+        readers = filler_readers + [b'Microsoft.Xna.Framework.Content.EffectReader, MonoGame.Framework']
+        table = bytearray([len(readers)])
+        for name in readers:
+            table += net_str(name) + bytes(4)
+        body = bytes(table) + b'\x00\x07\x00\x00\x00\x00'
+        xnb = b'XNBS\x05\x01' + struct.pack('<I', 10 + len(body)) + body
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as log:
+            packed = Path(tmp) / 'EmptyEffect.zxnb'
+            packed.write_bytes(raw_deflate(xnb))
+            _, shaders, pairs, extra = ss.scan_file((str(packed), 'Content/Shaders/EmptyEffect.zxnb'))
+        self.assertEqual((shaders, pairs), ({}, set()))
+        self.assertIsInstance(extra, tuple)
+        self.assertEqual(extra[0], 'unreadable')
+        self.assertIn('[RED]', log.getvalue())
+
+
+class RenderDragonNVNReaders(unittest.TestCase):
+    @staticmethod
+    def record(tag, shader, padding=0):
+        ctl, code = shader
+        return tag + b'hash' + bytes(2) + b'reflection' + struct.pack('<II', len(ctl) + padding, len(code)) + ctl + bytes(padding) + code
+
+    def test_material_keeps_padded_control_and_pairs_its_stages(self):
+        vs = self.record(b'VSH\x05', fz.VS, padding=0x80)
+        ps = self.record(b'FSH\x05', fz.PS)
+        material = ss.RENDERDRAGON_MATERIAL + struct.pack('<I', len(vs)) + vs + struct.pack('<I', len(ps)) + ps
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'Effect.material.bin'
+            path.write_bytes(material)
+            _, shaders, pairs, extra = ss.scan_file((str(path), path.name))
+
+        vs_key = ss.skey(*fz.VS)
+        ps_key = ss.skey(*fz.PS)
+        self.assertEqual(shaders[vs_key][2:], (fz.VS[0] + bytes(0x80), fz.VS[1]))
+        self.assertEqual(shaders[ps_key][2:], fz.PS)
+        self.assertEqual(pairs, {(vs_key, ps_key)})
+        self.assertEqual(extra, {})
+
+    def test_embedded_tag_inside_shader_bytes_is_ignored(self):
+        shader = (fz.VS[0], fz.VS[1][:-4] + b'FSH\x05')
+        vs = self.record(b'VSH\x05', shader)
+        ps = self.record(b'FSH\x05', fz.PS)
+        material = ss.RENDERDRAGON_MATERIAL + struct.pack('<I', len(vs)) + vs + struct.pack('<I', len(ps)) + ps
+        rows = ss.renderdragon_nvn_material(material, 'effect.material.bin')
+        self.assertEqual([row[2:] for row in rows], [shader, fz.PS])
+
+    def test_corrupt_material_entry_is_rejected(self):
+        vs = self.record(b'VSH\x05', fz.VS)
+        material = ss.RENDERDRAGON_MATERIAL + struct.pack('<I', len(vs)) + vs[:-4]
+        with self.assertRaisesRegex(SystemExit, 'NVN sections exceed the bgfx entry'):
+            ss.renderdragon_nvn_material(material, 'broken.material.bin')
+
+    def test_non_nvn_material_entries_are_ignored(self):
+        payload = b'VSH\x05' + b'hash' + bytes(2) + struct.pack('<I', 4) + b'\x03\x02\x23\x07'
+        material = ss.RENDERDRAGON_MATERIAL + struct.pack('<I', len(payload)) + payload
+        self.assertEqual(ss.renderdragon_nvn_material(material, 'vulkan.material.bin'), [])
 
 
 if __name__ == '__main__':
