@@ -647,7 +647,6 @@ static void res_remove(id<MTLAllocation> r) { @autoreleasepool {
 #if DM_MAC15
     if ([(id)r conformsToProtocol:@protocol(MTLBuffer)]) [g_buffers3 removeBuffer:(id)r];
 #endif
-    if ([(id)r conformsToProtocol:@protocol(MTLResource)] && ((id<MTLResource>)r).heap) { pthread_mutex_unlock(&g_res_mu); return; }
     if (![g_res_objects containsObject:r]) { pthread_mutex_unlock(&g_res_mu); return; }
     res_q_put(r, 0);
     [g_res_objects removeObject:r];
