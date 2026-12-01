@@ -1,9 +1,9 @@
 {
   "repository": "ASR-Tanyi/nxnative",
-  "bootstrap_commit": "7409b3a611b46fb945b53af7d240cc6b6b4bb07b",
+  "tag": "native-tools-mac15-tmp-0889b34904320699bf86723b3e214c79c5d07b7f",
   "sha256": {
-    "nx_extract": "672398fc8da386658ac3c092ca5ba3d25d8883b4ae57c6cba46f898ec84b658c",
-    "dmsh_xlate": "93bfbe1aaf07b4f55997356b4d63534222b12060c9a2122115a4f147edf2acb7",
-    "spirv-cross": "76fd1e68297459488b2929bf5d656e40767a0840daa438368cb87fcaf3070a9e"
+    "nx_extract": "12e47e871155d4d92377c4b09154c44a067cb6045ca109a20fa36c874e27f716",
+    "dmsh_xlate": "a597fdcbd9dcbfab318204a9536a7da418dfe5d6b026ae6feea8d79a874551e2",
+    "spirv-cross": "4067c3efd016a5e36c754e8ddb8c77dce53569f1b67cb75937f42dbf7480ce8a"
   }
 }
