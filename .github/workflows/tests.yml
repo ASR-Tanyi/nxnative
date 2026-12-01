@@ -131,6 +131,8 @@ jobs:
           cache-dependency-path: .github/requirements/coverage.txt
       - name: Install coverage.py and the packages the tools import
         run: python -m pip install -r .github/requirements/coverage.txt
+      - name: Install pinned native tools
+        run: python dm/tools/native_release.py install
       - name: Install shader tools for the Vulkan and OpenGL tests
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
@@ -192,6 +194,8 @@ jobs:
           cache-dependency-path: .github/workflows/tests.yml   # no requirements file: the packages are listed in the step below
       - name: Install the Python packages the tools import
         run: python -m pip install lz4 "capstone>=5,<6" fonttools   # backports.zstd is for Python before 3.14 only
+      - name: Install pinned native tools
+        run: python dm/tools/native_release.py install
       # The shader translator's tests (test_image_atomic_bounds, test_dmsh_geometry) run the committed translator on synthetic Maxwell shaders, then spirv-val and the committed spirv-cross:
       # one translation chain serves every game, so these are what checks a translator change on games its author does not own (GitHub issue #272). Compiling their MSL with
       # Metal (DMSH_TEST_METAL=1) and running it on the GPU (DMSH_TEST_GPU=1) stay local.
@@ -235,6 +239,7 @@ jobs:
         run: xcodebuild -downloadComponent MetalToolchain
       - name: Toolchain (Xcode and the Metal compiler of dmsh_chain.lock)
         run: |
+          python3 dm/tools/native_release.py install
           xcodebuild -version
           xcrun metal --version
           python3 dm/gfx/tools/own_compilers.py --check-metal

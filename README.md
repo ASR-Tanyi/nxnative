@@ -61,6 +61,10 @@ For a game without a profile, the script writes a survey and tries a provisional
 
 ## How to play
 
+On the macOS 15 branch, the game build downloads its pinned `nx_extract`,
+`dmsh_xlate` and `spirv-cross` tools on demand. It verifies SHA-256 before
+running them and reuses matching local copies. [Native tool releases](docs/mac15.md)
+
 For a Switch 2 game, follow the [Switch 2 build instructions](#switch-2-games) with a `.nup` file or a dump folder.
 
 ### Build from the command line

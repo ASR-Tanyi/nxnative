@@ -1,0 +1,9 @@
+{
+  "repository": "ASR-Tanyi/nxnative",
+  "bootstrap_commit": "7409b3a611b46fb945b53af7d240cc6b6b4bb07b",
+  "sha256": {
+    "nx_extract": "672398fc8da386658ac3c092ca5ba3d25d8883b4ae57c6cba46f898ec84b658c",
+    "dmsh_xlate": "93bfbe1aaf07b4f55997356b4d63534222b12060c9a2122115a4f147edf2acb7",
+    "spirv-cross": "76fd1e68297459488b2929bf5d656e40767a0840daa438368cb87fcaf3070a9e"
+  }
+}

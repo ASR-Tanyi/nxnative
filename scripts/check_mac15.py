@@ -12,9 +12,12 @@ import platform
 import re
 import shlex
 import subprocess
+import sys
 import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / 'dm/tools'))
+import native_release
 MACOS_MIN = '15.6'
 BOTW = '01007EF00011E000'
 OCARINA = '0400486024DEC000'
@@ -82,6 +85,10 @@ def check(repo, emit, game=BOTW):
     run(['xcrun', '--sdk', 'macosx', 'metal', '--version'], emit)
 
     # These commands print build metadata only; no extraction or game files.
+    try:
+        native_release.ensure(repo, emit)
+    except native_release.Error as exc:
+        raise CheckError(str(exc)) from exc
     for relative in ('dm/tools/nx_extract_bin/nx_extract', 'dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate'):
         if not run([repo / relative, '--source-sha'], emit):
             raise CheckError(f'{relative} returned no source digest')

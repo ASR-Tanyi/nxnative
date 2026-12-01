@@ -4,10 +4,8 @@
 #   dmsh_xlate → dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate   the shader translator (Ryujinx's shader library, dm/third_party/ryujinx), part of the translation chain
 #   nx_extract → dm/tools/nx_extract_bin/nx_extract        NSP extraction (LibHac)
 # Each embeds its own sources and prints their digest with --source-sha: tool_lock.py refuses a translator, and the NSP script an nx_extract, not built from the sources in the repository.
-# The build is not byte-reproducible (the linker gives each build its own UUID): a rebuild of the same sources has another fingerprint. So rebuild only after changing a tool's sources, then:
-#   dmsh_xlate: tool_lock.py --update-lock and dmsh_chain.py --header, commit the binary with the lock and the header (a chain change: rebuild the shaders), and check that the translator's
-#               output is the same as before for the shaders of a game (or say why it changes);
-#   nx_extract: commit the binary with the sources.
+# NativeAOT rebuilds can have different UUIDs and hashes. The native-tools workflow publishes the universal binaries,
+# pins their full SHA-256 values on the source branch and updates the shader lock and header from the published bytes.
 # Usage: native_tools.sh [dmsh_xlate] [nx_extract]   (default: both)   Environment: WORK=folder for the intermediate files (default: a temporary folder)
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -17,6 +15,7 @@ command -v dotnet > /dev/null || { echo '[RED] building the native tools needs t
 
 build() {   # <name> <csproj> <output executable> [extra dotnet publish args...]
     name=$1; csproj=$2; out=$3; shift 3
+    mkdir -p "$(dirname "$out")"
     for rid in osx-arm64 osx-x64; do   # NativeAOT compiles one architecture per publish; the SDK cross-compiles the other
         dotnet publish "$csproj" -c Release -r "$rid" -nologo -v quiet --artifacts-path "$WORK/$name-artifacts" -o "$WORK/$name-$rid" "$@" > "$WORK/$name-$rid.log" 2>&1 \
             || { tail -20 "$WORK/$name-$rid.log" >&2; echo "[RED] $name did not build for $rid (log: $WORK/$name-$rid.log)" >&2; exit 1; }

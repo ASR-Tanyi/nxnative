@@ -1,4 +1,4 @@
-"""The repository's two C# tools are committed as native universal executables (dm/tools/native_tools.sh, NativeAOT), so building an IPA needs no .NET (GitHub issue #1853):
+"""The repository's two C# tools are released as native universal executables (dm/tools/native_tools.sh, NativeAOT), so building an IPA needs no .NET (GitHub issue #1853):
 the shader translator dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate and the extractor dm/tools/nx_extract_bin/nx_extract. Each must hold both Mac architectures (an Intel Mac builds IPAs
 too: GitHub issues #54 and #803), and each must be built from the sources beside it, which it embeds and names with --source-sha: the translator also matches dmsh_chain.lock.
 Neither may import a function weakly: that is one newer than the executable's minimum macOS, which binds to 0 on a Mac without it (GitHub issue #2190)."""
@@ -64,7 +64,7 @@ class NativeTools(unittest.TestCase):
                 self.assertEqual(weak_imports(exe.read_bytes()), {'arm64': [], 'x86_64': []},
                                  f"{exe.name} imports functions its minimum macOS does not have: rebuild it with Microsoft's .NET SDK (dm/tools/native_tools.sh {exe.name})")
 
-    def test_only_the_executable_is_committed(self):   # no dlls, runtimeconfig or satellite folders of a framework-dependent build left beside it
+    def test_only_the_executable_is_installed(self):   # no dlls, runtimeconfig or satellite folders of a framework-dependent build left beside it
         for exe in (XLATE, NX):
             with self.subTest(exe=exe.name): self.assertEqual(sorted(p.name for p in exe.parent.iterdir() if not p.name.startswith('.')), [exe.name])
 

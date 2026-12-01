@@ -41,8 +41,9 @@ class Mac15Check(unittest.TestCase):
         return mock.patch.object(check.subprocess, 'run', side_effect=run)
 
     def test_success_requires_replay_and_uses_no_ios_sdk(self):
-        with self.run_commands():
+        with self.run_commands(), mock.patch.object(check.native_release, 'ensure') as install:
             check.check(Path('/checkout with spaces'), self.messages.append)
+        install.assert_called_once_with(Path('/checkout with spaces'), self.messages.append)
         commands = [cmd for cmd, _ in self.calls]
         self.assertIn('Metal 3 backend and NVN replay readback', self.messages[-1])
         self.assertIn('check_mac15_replay', commands[-1])

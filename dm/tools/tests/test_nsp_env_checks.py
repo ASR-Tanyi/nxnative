@@ -86,7 +86,7 @@ class Prereqs(unittest.TestCase):
 
     def test_translator_that_does_not_run_stops(self):   # its first error line, not an empty `xlate_source` at the shader step
         with self.assertRaises(nsp.BuildError) as e: self.check(xlate=(137, '', 'Killed: 9\nmore'))
-        self.assertIn('does not run (Killed: 9)', str(e.exception)); self.assertIn('check out the repository again', str(e.exception))
+        self.assertIn('does not run (Killed: 9)', str(e.exception)); self.assertIn('native_release.py install', str(e.exception))
         with self.assertRaisesRegex(nsp.BuildError, r'does not run \(exit code 0\)'): self.check(xlate=(0, ' \n', ''))
 
     def test_translator_that_cannot_start_or_hangs_stops(self):
@@ -148,7 +148,7 @@ class ChainCheck(unittest.TestCase):   # dmsh_build.py run directly (tool_lock.c
 
     def test_check_tools(self):
         bad = self.check('does not run (Killed: 9)')
-        self.assertEqual(len(bad), 1, bad); self.assertIn('the translator does not run (Killed: 9)', bad[0]); self.assertIn('native_tools.sh', bad[0])
+        self.assertEqual(len(bad), 1, bad); self.assertIn('the translator does not run (Killed: 9)', bad[0]); self.assertIn('native_release.py install', bad[0])
         bad = self.check('0123456789abcdef')   # a translator that runs but was built from other source: the lock line and the rebuild line
         self.assertEqual(len(bad), 2, bad); self.assertIn('xlate_source: lock', bad[0]); self.assertIn('native_tools.sh dmsh_xlate', bad[1])
 

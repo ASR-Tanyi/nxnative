@@ -922,7 +922,7 @@ Each game's notes are in its profile folder, `dm/games/<id>/README.md`: what the
 
 | Tool | What it does |
 |---|---|
-| `nx_extract/` | NSP → ExeFS / RomFS image / icon with LibHac, merging an update over the base game (C#, committed as the native `nx_extract_bin/nx_extract`, which `native_tools.sh` builds; `--romfs-image`). `--manifest` writes ExeFS and a RomFS file list only, for surveys; omitting both options retains legacy folder extraction |
+| `nx_extract/` | NSP → ExeFS / RomFS image / icon with LibHac, merging an update over the base game (C#, installed as the native `nx_extract_bin/nx_extract`, which `native_tools.sh` builds; `--romfs-image`). `--manifest` writes ExeFS and a RomFS file list only, for surveys; omitting both options retains legacy folder extraction |
 | `native_tools.sh` | Builds the two C# tools, the shader translator and `nx_extract`, as native universal executables (NativeAOT) into `dm/gfx/tools/dmsh_xlate_bin/` and `nx_extract_bin/`, after a change to their sources; the only step that needs the .NET SDK |
 | `nso.py` | The one loader of code modules (NSO and NRO), which every tool that reads a module's code uses: it checks a module as Horizon does (the loader's layout rules and segment hashes for an NSO, nn::ro's for an NRO), and against the file's size before allocating, so a damaged or truncated module stops the tool with a `[RED]` line. On its own, `nso.py <module> <out.bin>` writes the whole memory image (bss as a zero tail) |
 | `nso_fnmap.py` | Carries offsets from one build to another (function matching with addresses masked; globals via their references) |

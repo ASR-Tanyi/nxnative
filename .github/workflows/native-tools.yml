@@ -1,0 +1,89 @@
+name: Native tool releases
+
+on:
+  push:
+    branches: [mac15, 'mac15-*']
+    paths:
+      - .github/workflows/native-tools.yml
+      - .github/scripts/publish-native-tools.sh
+      - dm/tools/native_release.py
+      - dm/tools/native_tools.sh
+      - dm/tools/nx_extract/**
+      - dm/gfx/tools/dmsh_xlate/**
+      - dm/third_party/ryujinx/**
+      - dm/gfx/tools/spirv_cross_bin/**
+      - dm/gfx/tools/dmsh_chain.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-tool-release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: github.ref_type == 'branch' && (github.ref_name == 'mac15' || startsWith(github.ref_name, 'mac15-'))
+    runs-on: macos-15
+    timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: '10.0.100'
+      - name: Build from the checked-out sources
+        run: |
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward disable
+          if ! arch -x86_64 /usr/bin/true; then sudo softwareupdate --install-rosetta --agree-to-license; fi
+          WORK="$RUNNER_TEMP/native-aot" sh dm/tools/native_tools.sh
+          sh dm/gfx/tools/spirv_cross_bin/build.sh "$RUNNER_TEMP/spirv-cross"
+      - name: Verify both architectures, source stamps and SPIRV-Cross revision
+        run: |
+          out="$RUNNER_TEMP/tools"
+          mkdir -p "$out"
+          cp dm/tools/nx_extract_bin/nx_extract dm/gfx/tools/{dmsh_xlate_bin/dmsh_xlate,spirv_cross_bin/spirv-cross} "$out"
+          for tool in "$out"/*; do lipo "$tool" -verify_arch arm64 x86_64; done
+          nx_sha=$(cat dm/tools/nx_extract/{Program.cs,nx_extract.csproj} | shasum -a 256 | cut -c1-16)
+          xlate_sha=$(python3 dm/gfx/tools/dmsh_chain.py --xlate-source-sha)
+          for cpu in arm64 x86_64; do
+            test "$(arch -"$cpu" "$out/nx_extract" --source-sha)" = "$nx_sha"
+            test "$(arch -"$cpu" "$out/dmsh_xlate" --source-sha)" = "$xlate_sha"
+            arch -"$cpu" "$out/spirv-cross" --revision
+          done
+          cd "$out"
+          shasum -a 256 dmsh_xlate nx_extract spirv-cross > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-native-tools
+          path: ${{ runner.temp }}/tools/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-native-tools
+          path: ${{ runner.temp }}/tools
+      - name: Publish release and pin the assets on the source branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-native-tools.sh

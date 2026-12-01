@@ -13,3 +13,7 @@ dm/games/*/cb_extent.tsv
 /coverage.json
 # Switch keys: never commit
 *.keys
+# Materialized from the branch's pinned native-tool release.
+/dm/tools/nx_extract_bin/nx_extract
+/dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate
+/dm/gfx/tools/spirv_cross_bin/spirv-cross

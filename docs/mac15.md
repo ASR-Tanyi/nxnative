@@ -19,6 +19,19 @@ From the repository root, exercise the production replay first. The fixture
 needs no game files. The first run compiles the host's shader libraries and the
 NVN test executable. The log includes the compiler output and GPU readbacks.
 
+The check and the game build hash the three native tools before running them.
+Missing or mismatched files are downloaded automatically. Once verified, the
+same checkout can reuse them offline. To fetch them separately, run
+`python3 dm/tools/native_release.py install`.
+
+GitHub Actions builds `nx_extract`, `dmsh_xlate` and `spirv-cross` for arm64
+and x86_64 when their inputs change on a `mac15` branch. Each release is tagged
+`native-tools-<branch>-<full source commit>`. The workflow downloads the
+published assets, verifies `SHA256SUMS` and commits their hashes to
+`dm/tools/native_tools.lock.json` on that branch. An older checkout keeps its
+own pin. The initial migration pins the files in the last commit that bundled
+them, so it can build while the first release is being prepared.
+
 ```sh
 python3 scripts/check_mac15.py --out mac15-check.log
 ```
