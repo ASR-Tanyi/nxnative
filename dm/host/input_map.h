@@ -2,7 +2,7 @@
 // and dm/mac/launcher.c validates saved choices with the same parser).
 //
 // DM_KEYMAP=<name>=<key code>,... moves a function to another macOS virtual key code (NSEvent.keyCode, decimal 0..127), or "none" to leave it unbound.
-// Names match DM_KEYS (hle_hid.c): A..Down (16 buttons), LUp..LRight, RUp..RRight, SL, SR, Shake.
+// Names match DM_KEYS (hle_hid.c): A..Down (16 buttons), LUp..LRight, RUp..RRight, SL, SR, Shake; and the keyboard's own Slow: held, the left stick at IM_SLOW_PERCENT (a walk).
 // Shift, Control and Option, left or right (56, 59, 58, 60, 62, 61), take a function like any key (the front ends read them from flagsChanged); Command (54, 55: the menus'),
 // Caps Lock (57: a lock, not a held key) and fn (63: the system's) are rejected. A Shift key with a function is still Shift for Shift+arrow.
 // One key holds one function: the function leaves its old key, and the target key's previous function is left unbound (so "A=40,B=38" swaps A and B).
@@ -26,7 +26,7 @@ enum {
     IM_BUTTONS = 16,
     IM_LUP = 16, IM_LDOWN, IM_LLEFT, IM_LRIGHT,
     IM_RUP, IM_RDOWN, IM_RLEFT, IM_RRIGHT,
-    IM_SL, IM_SR, IM_SHAKE,
+    IM_SL, IM_SR, IM_SHAKE, IM_SLOW,
     IM_N
 };
 enum { IM_PAD_GL = IM_BUTTONS, IM_PAD_GR, IM_PAD_N };   // source-only controller back buttons (DM_BTN_GL / DM_BTN_GR), unassigned (-1) by default
@@ -38,7 +38,7 @@ typedef struct { int8_t to[IM_PAD_N]; } pad_map;        // destination button bi
 
 static const char *const im_names[IM_N] = {
     "A", "B", "X", "Y", "LS", "RS", "L", "R", "ZL", "ZR", "Plus", "Minus", "Left", "Up", "Right", "Down",
-    "LUp", "LDown", "LLeft", "LRight", "RUp", "RDown", "RLeft", "RRight", "SL", "SR", "Shake",
+    "LUp", "LDown", "LLeft", "LRight", "RUp", "RDown", "RLeft", "RRight", "SL", "SR", "Shake", "Slow",
 };
 
 static inline int im_name(const char *s, size_t n) {
@@ -186,12 +186,14 @@ static inline uint64_t key_state_buttons(uint32_t held) {
          | ((held >> IM_SHAKE & 1u) ? DM_BTN_SHAKE : 0ull);
 }
 
+#define IM_SLOW_PERCENT 40   // the left stick's share of a full push while Slow is held
 static inline void key_state_sticks(uint32_t held, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
 #define IM_D(f) ((int32_t)((held >> (f)) & 1u))
     *lx = (IM_D(IM_LRIGHT) - IM_D(IM_LLEFT)) * DM_STICK_MAX;
     *ly = (IM_D(IM_LUP)    - IM_D(IM_LDOWN)) * DM_STICK_MAX;
     *rx = (IM_D(IM_RRIGHT) - IM_D(IM_RLEFT)) * DM_STICK_MAX;
     *ry = (IM_D(IM_RUP)    - IM_D(IM_RDOWN)) * DM_STICK_MAX;
+    if (IM_D(IM_SLOW)) { *lx = *lx * IM_SLOW_PERCENT / 100; *ly = *ly * IM_SLOW_PERCENT / 100; }
 #undef IM_D
 }
 

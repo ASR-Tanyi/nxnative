@@ -1,12 +1,14 @@
 // Mac front end: with DM_WINDOW=1 open a window (CAMetalLayer, for the graphics backend to present frames) + keyboard and controllers → dm_input; the guest runs on a large-stack thread instead and the main thread belongs to AppKit.
 // Without DM_WINDOW: run the guest on the current thread with the default application task role (front_role.h).
 // The window is fullscreen-capable (the green button and ⌃⌘F); DM_FULLSCREEN=1 starts it that way. ⌘Q quits, and so does a controller's Home button held for 2 s and
-// confirmed with A (home_quit.h); the left mouse button is the touchscreen.
+// confirmed with A (home_quit.h).
 // Cheats (hle_cheats.c): the Cheats menu's rows toggle, reload (⌘R) and open the cheats folder; its first item "Show Cheats
 // Window" (⌘⇧C, or DM_CHEATS_WINDOW=1 at launch) opens a Cheats panel beside the game: sections, search, the master switch,
 // safe mode, values, details and the import of cheat files (see the code below).
-// Key map (Nintendo layout): WASD left stick, arrow keys D-pad (with Shift held: the right stick, for the camera), J=A K=B U=X I=Y, Q=L E=R, Z=ZL C=ZR, F=press left stick G=press right stick, Return=+ Tab=−, [ ]=SL SR, Space=shake the controller;
-// DM_KEYMAP moves a function to another key (the right stick too), DM_PAD_MAP changes what a controller's buttons send (input_map.h).
+// Keyboard + mouse map (kbm_map.h): E=A Shift=B Space=X left click=Y, F / C = press left / right stick, Q=L R=R, middle click=ZL right click=ZR, Tab=+ T=−, WASD left stick
+// (Z held: slow walk), 1 2 3 X = D-pad left up right down; DM_KEYMAP moves a function to another key (the right stick too), DM_MOUSE_MAP to a mouse button or makes a
+// button the touchscreen (kbm_map.h), DM_PAD_MAP changes what a controller's buttons send (input_map.h). Mouse look (front_mac_look.h): a click on the game takes the
+// pointer and its motion is the right stick (DM_MOUSE_LOOK sets its speed, 0 turns it off); Esc gives the pointer back.
 // Controllers: face buttons as on the iPhone, by position (right A, bottom B, top X, left Y) or on a Nintendo pad by its labels (pad_apple.h), shoulders L R, triggers ZL ZR, Menu + Options −, both sticks and their presses.
 // Each controller is a player of its own (local co-op): the first one connected is player 1, together with the keyboard, the next player 2, and so on up to 8 (pad_slots.h);
 // DM_PAD_MERGE=1 merges every controller into player 1 instead, DM_KBD_PLAYER=own makes the keyboard player 1 on its own, with the controllers from player 2 on,
@@ -39,6 +41,8 @@
 #include "pad_gip_mac.h"
 #include "pad_switch2_apple.h"
 #include "kbd_hid_mac.h"
+#include "kbm_map.h"
+#include "front_mac_look.h"
 #include "dm_lan_peers.h"
 static int s2pad_player(s2_pad *d);   // the Switch 2 pads' player slots (below, beside the raw HID pads')
 static void s2pad_read(s2_pad *d);
@@ -59,6 +63,8 @@ static void merge_rumble_to(void (*sink)(const dm_haptic_state *));
 static CAMetalLayer *g_layer;
 static key_map g_keys;         // keyboard bindings (DM_KEYMAP, input_map.h)
 static key_state g_key_state;  // per-physical-key held state (input_map.h)
+static mouse_map g_mouse;      // mouse button bindings (DM_MOUSE_MAP, kbm_map.h)
+static mouse_state g_mouse_state;   // per-button held state (kbm_map.h)
 static front_mac_input g_in = {.key = 1, .kbd_on = 1, .pad_on = 1};   // main thread: keyboard/mouse vs. controller routing across focus, minimize and modals (front_mac_input.h)
 static int g_focus_keep;   // keep Horizon FocusState InFocus when the window resigns key
 
@@ -430,8 +436,10 @@ static const char g_kbd_owner;
 static int kbd_slot_join(const void *owner, const char *name);
 static void push(void) {
     int32_t lx, ly, rx, ry;
-    key_state_sticks(g_key_state.held, &lx, &ly, &rx, &ry);
-    uint64_t btn = key_state_buttons(g_key_state.held);
+    uint32_t held = g_key_state.held | g_mouse_state.held;   // keys and mouse buttons
+    key_state_sticks(held, &lx, &ly, &rx, &ry);
+    uint64_t btn = key_state_buttons(held);
+    int32_t mx, my; look_stick(&mx, &my); rx = kbm_stick_add(rx, mx); ry = kbm_stick_add(ry, my);   // and mouse look (front_mac_look.h)
     if (g_kbd_sep) {
         if (g_kbd_slot >= 0) dm_pad_set_player(g_kbd_slot, btn, lx, ly, rx, ry);
     } else {
@@ -448,13 +456,13 @@ static int cp_poll(void);
 static void on_key(NSEvent *e, int down) {
     if (!g_in.kbd_on || kbd_hid_active()) return;
     unsigned short c = e.keyCode;
-    if (cp_blocks_input(g_cp.phase)) {   // the prompt has the keyboard: Return or J (A) is done, Escape or K (B) closes it, no key reaches the game
+    if (cp_blocks_input(g_cp.phase)) {   // the prompt has the keyboard: Return or the A key is done, Escape or the B key closes it, no key reaches the game
         if (down && g_cp.phase == CP_OPEN) {
             if (c == 53) g_cp_cancel = 1;
             else if (c == 36) g_cp_confirm = 1;
             else if (g_kbd_sep && g_kbd_slot < 0 && key_map_fn(&g_keys, c) >= 0) g_kbd_slot = kbd_slot_join(&g_kbd_owner, "keyboard");
-            else if (c == 40) g_cp_cancel = 1;
-            else if (c == 38) g_cp_confirm = 1;
+            else if (key_map_fn(&g_keys, c) == 1) g_cp_cancel = 1;
+            else if (key_map_fn(&g_keys, c) == 0) g_cp_confirm = 1;
             cp_poll();
         }
         return;
@@ -686,7 +694,7 @@ static void display_awake(int on) {
 // text box, minimized) would stay pressed in the game. The front end releases only what it pressed itself: scripted buttons and sticks have their own path, and the touch is also
 // DM_KEYS / DM_CTL's (hle_hid.c). With DM_PAD_BACKGROUND=1, keyboard and mouse still release on focus loss while controllers stay active and GameController delivers background
 // button-up events; minimizing or opening an in-app modal dialog still releases controllers immediately. When paused controllers resume, each is read as it is now.
-static int g_mouse_down;   // touch owner in DmGameView: 0 = none, 1 = left mouse (1 finger), 2 = right mouse (2 fingers), 3 = trackpad pinch (2 fingers)
+static int g_mouse_down;   // touch owner in DmGameView: 0 = none, 1 = a Touch mouse button (1 finger), 2 = a Pinch button (2 fingers), 3 = trackpad pinch (2 fingers)
 // Nothing the controllers pressed stays pressed (focus lost, minimized, modal dialog, or the Home quit prompt open)
 static void pads_release(void) {
     if (g_merge) { if (merge_pads_left(nil)) dm_pad_set(0, 0, 0, 0, 0); return; }
@@ -710,9 +718,10 @@ static void pads_reread(void) {
 }
 static void hq_close(void);
 static void kbd_release(void) {
-    key_state_clear(&g_key_state); push();
+    key_state_clear(&g_key_state); mouse_state_clear(&g_mouse_state); push();
     kbd_hid_release();
     if (g_mouse_down) { g_mouse_down = 0; dm_touch_set(NULL, 0); }
+    look_free();   // the mouse-look pointer too
 }
 static int g_s2_cap_held;
 static int s2_capture_down(void) {
@@ -1089,7 +1098,7 @@ int front_ctrl_support(int min, int max) {
     if (!g_layer) return -1;
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
     dispatch_async(dispatch_get_main_queue(), ^{
-        key_state_clear(&g_key_state); push();   // nothing the game held stays pressed while the prompt has the input
+        key_state_clear(&g_key_state); mouse_state_clear(&g_mouse_state); push();   // nothing the game held stays pressed while the prompt has the input
         kbd_hid_release();
         if (g_mouse_down) { g_mouse_down = 0; dm_touch_set(NULL, 0); }
         pads_release();
@@ -1120,7 +1129,7 @@ static void kbd_prompt_key(int confirm, int cancel) { if (cancel) g_cp_cancel = 
 static void kbd_publish(int p, uint64_t btn, int32_t lx, int32_t ly, int32_t rx, int32_t ry) { dm_pad_set_player(p, btn, lx, ly, rx, ry); }
 static void pads_reassign(void) {
     if (g_merge) return;
-    key_state_clear(&g_key_state); push();
+    key_state_clear(&g_key_state); mouse_state_clear(&g_mouse_state); push();
     kbd_hid_release_keys(0);   // keep live Command/Shift state so ⌘⇧P (or a follow-up shortcut) cannot leak or rejoin
     g_kbd_slot = -1;
     for (int p = 0; p < DM_PLAYERS; p++) {
@@ -1155,10 +1164,12 @@ static void pads_reassign(void) {
     LOG("front end: player slots cleared; press a button on each controller to reassign");
 }
 static void pads_start(void) {
-    key_map_default(&g_keys); key_state_clear(&g_key_state); pad_map_default(&g_padmap);
+    kbm_keys_default(&g_keys); key_state_clear(&g_key_state); pad_map_default(&g_padmap); mouse_map_default(&g_mouse); mouse_state_clear(&g_mouse_state);
     const char *km = getenv("DM_KEYMAP"), *pm = getenv("DM_PAD_MAP");
     if (km && *km) { int bad = key_map_parse(&g_keys, km); LOG("front end: keyboard map from DM_KEYMAP (%s)%s", km, bad ? ", malformed entries left out" : ""); }
     if (pm && *pm) { int bad = pad_map_parse(&g_padmap, pm); LOG("front end: controller buttons from DM_PAD_MAP (%s)%s", pm, bad ? ", malformed entries left out" : ""); }
+    const char *mm = getenv("DM_MOUSE_MAP");
+    if (mm && *mm) { int bad = mouse_map_parse(&g_mouse, mm); LOG("front end: mouse buttons from DM_MOUSE_MAP (%s)%s", mm, bad ? ", malformed entries left out" : ""); }
     const char *e = getenv("DM_PAD_MERGE"); g_merge = e && atoi(e);
     e = getenv("DM_KBD_PLAYER");
     g_kbd_own = !g_merge && e && !strcmp(e, "own");
@@ -1195,7 +1206,8 @@ static void pads_start(void) {
     if (!g_in.pad_on) { dm_motion_pro_active(0); dm_switch2_active(0); dm_jc1_active(0); }
 }
 
-// Left drag is one finger. Right drag mirrors a second finger across the picture centre for pinches, and a trackpad pinch spreads two fingers around the pointer.
+// Mouse buttons (kbm_map.h): each holds a pad function like a key (left Y, right ZR, middle ZL by default). A button mapped to Touch is one finger on the touchscreen,
+// one mapped to Pinch adds a second finger mirrored across the picture centre for pinches, and a trackpad pinch spreads two fingers around the pointer.
 // The first button or pinch active owns the touches until it lifts. The content view takes the clicks,
 // not a window-wide event monitor, so clicks on the title bar, the window buttons and the resize edges still reach AppKit.
 // The picture's width / height (front.h front_picture_shape; 16:9 until the first present), which the present fits into the view
@@ -1240,6 +1252,28 @@ void front_picture_shape(int w, int h) { if (w > 0 && h > 0) g_picture_aspect = 
     if (item.action == @selector(reassignPlayers:)) return !g_merge;
     return YES;
 }
+- (void)mouseDown:(NSEvent *)e { [self mouseButton:e down:1]; }
+- (void)rightMouseDown:(NSEvent *)e { [self mouseButton:e down:1]; }
+- (void)otherMouseDown:(NSEvent *)e { [self mouseButton:e down:1]; }
+- (void)mouseUp:(NSEvent *)e { [self mouseButton:e down:0]; }
+- (void)rightMouseUp:(NSEvent *)e { [self mouseButton:e down:0]; }
+- (void)otherMouseUp:(NSEvent *)e { [self mouseButton:e down:0]; }
+- (void)mouseDragged:(NSEvent *)e { [self mouseButton:e down:2]; }
+- (void)rightMouseDragged:(NSEvent *)e { [self mouseButton:e down:2]; }
+- (void)otherMouseDragged:(NSEvent *)e { [self mouseButton:e down:2]; }
+// down: 1 pressed, 0 released, 2 dragged. A Touch or Pinch button is one or two fingers (touchMouse); any other mapped button holds its function, as a key does (push)
+- (void)mouseButton:(NSEvent *)e down:(int)down {
+    if (down == 1 && g_in.kbd_on && !cp_blocks_input(g_cp.phase) && look_take()) return;   // the click that takes the pointer for mouse look presses nothing
+    int f = mouse_map_fn(&g_mouse, e.buttonNumber);
+    if (f == KBM_TOUCH || f == KBM_PINCH) {
+        int n = f == KBM_TOUCH ? 1 : 2;
+        if (down == 1 || (down == 2 && g_mouse_down == n)) [self touchMouse:e fingers:n];
+        else if (!down && g_mouse_down == n) { g_mouse_down = 0; dm_touch_set(NULL, 0); }
+        return;
+    }
+    if (down == 2 || (down && (!g_in.kbd_on || cp_blocks_input(g_cp.phase)))) return;
+    if (mouse_state_event(&g_mouse_state, &g_mouse, e.buttonNumber, down)) push();
+}
 // The event's position on the touchscreen, 0..0.999 from the top left of the centered picture
 - (BOOL)touchPoint:(NSEvent *)e into:(dm_touch *)t {
     NSPoint p = [self convertPoint:e.locationInWindow fromView:nil]; NSSize b = self.bounds.size;
@@ -1275,12 +1309,6 @@ static double g_pinch_scale;
     dm_touch touches[] = {{0, fmaxf(g_pinch_centre.x - d, 0), g_pinch_centre.y}, {1, fminf(g_pinch_centre.x + d, 0.999f), g_pinch_centre.y}};
     dm_touch_set(touches, 2);
 }
-- (void)mouseDown:(NSEvent *)e { [self touchMouse:e fingers:1]; }
-- (void)mouseDragged:(NSEvent *)e { if (g_mouse_down == 1) [self touchMouse:e fingers:1]; }
-- (void)mouseUp:(NSEvent *)e { if (g_mouse_down == 1) { g_mouse_down = 0; dm_touch_set(NULL, 0); } }
-- (void)rightMouseDown:(NSEvent *)e { [self touchMouse:e fingers:2]; }
-- (void)rightMouseDragged:(NSEvent *)e { if (g_mouse_down == 2) [self touchMouse:e fingers:2]; }
-- (void)rightMouseUp:(NSEvent *)e { if (g_mouse_down == 2) { g_mouse_down = 0; dm_touch_set(NULL, 0); } }
 // The drawable follows the view in pixels: a layer assigned to a layer-backed view kept the drawable at the first window's 1280x720 in fullscreen too, so the game picture was
 // scaled down to it and up again by the compositor
 - (void)fitDrawable {
@@ -2685,8 +2713,10 @@ void front_run(void (*guest)(void)) {
                 if (conn) hq_log_setting(); }];
         dm_haptics_apple_init();
         pads_start();
+        look_start(getenv("DM_MOUSE_LOOK"), win, push);
         [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskFlagsChanged handler:^NSEvent *(NSEvent *e) {
             if (e.window != win) return e;   // Only swallow keys for the game window; other windows such as the software keyboard input box receive typing as usual
+            if (look_esc(e)) return nil;   // Esc gives the mouse-look pointer back (front_mac_look.h)
             if (e.type == NSEventTypeFlagsChanged) {   // Shift, Control and Option come only as flagsChanged: as keys of DM_KEYMAP (input_map.h), not pressed with ⌘ held (⌘⇧K)
                 int down = key_modifier_down(e.keyCode, e.modifierFlags);
                 if (key_code_modifier(e.keyCode) && key_code_bindable(e.keyCode) && !(down && (e.modifierFlags & NSEventModifierFlagCommand))) on_key(e, down);
